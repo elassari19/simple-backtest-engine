@@ -2,18 +2,22 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
 from uuid import uuid4
 
 from core.types import (
     Order,
     OrderSide,
     OrderType,
+    OrderStatus,
     Position,
     AccountBalance,
     Candle,
     TimeFrame,
 )
+
+if TYPE_CHECKING:
+    from core.risk.portfolio_risk import PortfolioRiskManager
 
 
 class BaseBroker(ABC):
@@ -29,6 +33,7 @@ class BaseBroker(ABC):
         self._positions: dict[str, Position] = {}
         self._pending_orders: dict[str, Order] = {}
         self._symbol: Optional[str] = None
+        self._risk_manager: Optional["PortfolioRiskManager"] = None
 
     @property
     def balance(self) -> float:
@@ -41,6 +46,14 @@ class BaseBroker(ABC):
     @property
     def pending_orders(self) -> List[Order]:
         return list(self._pending_orders.values())
+
+    @property
+    def risk_manager(self) -> Optional["PortfolioRiskManager"]:
+        return self._risk_manager
+
+    def set_risk_manager(self, risk_manager: "PortfolioRiskManager") -> None:
+        """Set the risk manager for order intercept."""
+        self._risk_manager = risk_manager
 
     @abstractmethod
     async def connect(self) -> None:
@@ -90,6 +103,40 @@ class BaseBroker(ABC):
     ) -> List[Candle]:
         """Fetch historical OHLCV data."""
         pass
+
+    async def check_order_risk(
+        self,
+        symbol: str,
+        side: OrderSide,
+        amount: float,
+        price: float,
+    ) -> tuple[bool, str]:
+        """Check if an order passes risk validation.
+        
+        Returns:
+            (passed, message) - whether order passed and any message
+        """
+        if self._risk_manager is None:
+            return True, "No risk manager configured"
+        
+        balance = await self.get_account_balance()
+        current_equity = balance.total_equity
+        
+        current_positions = {}
+        for pos in self._positions.values():
+            pos_value = pos.amount * pos.entry_price
+            current_positions[pos.symbol] = current_positions.get(pos.symbol, 0) + pos_value
+        
+        result = self._risk_manager.check_order_risk(
+            symbol=symbol,
+            side=side.value,
+            amount=amount,
+            price=price,
+            current_equity=current_equity,
+            current_positions=current_positions,
+        )
+        
+        return result.passed, result.message
 
     async def process_candle(self, candle: Candle) -> None:
         """Process a candle tick - check stop loss/take profit, fill pending orders."""

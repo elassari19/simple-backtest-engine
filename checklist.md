@@ -57,10 +57,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Create Kubernetes (K8s) deployment manifests (API pods, Execution pods, HPA)
 
 ## 🛡️ Phase 9: Institutional Risk & Correlation Engine
-- `[ ]` Implement Global Portfolio Circuit Breakers (Max Drawdown limits)
-- `[ ]` Implement Max Asset Exposure rules
-- `[ ]` Build Correlation Engine to compute Pearson correlation matrix of strategies
-- `[ ]` Build Correlation Heatmap visualization component for the frontend
+- `[x]` Implement Global Portfolio Circuit Breakers (Max Drawdown limits)
+- `[x]` Implement Max Asset Exposure rules
+- `[x]` Build Correlation Engine to compute Pearson correlation matrix of strategies
+- `[x]` Build Correlation Heatmap visualization component for the frontend
 
 ## 🧠 Phase 10: Reinforcement Learning (RL) Allocator
 - `[ ]` Define RL Agent architecture (Contextual Bandit / PPO)
