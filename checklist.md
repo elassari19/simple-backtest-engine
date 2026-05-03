@@ -3,20 +3,20 @@
 This is the comprehensive task checklist to build the TradingView + MetaTrader hybrid platform based on `plan.md` and `idea.md`.
 
 ## 🏗️ Phase 1: Core Engine & Unified Broker
-- `[ ]` Initialize FastAPI project structure (`api`, `core`, `models`, `services`)
-- `[ ]` Define `BaseBroker` and `BaseStrategy` abstract interface classes
-- `[ ]` Implement `ReplayBroker` (local state historical execution)
-- `[ ]` Implement `PaperBroker` (virtual live execution via WSS)
-- `[ ]` Implement `LiveBroker` (CCXT direct exchange integration)
-- `[ ]` Setup PostgreSQL with TimescaleDB extension for OHLCV data persistence
+- `[x]` Initialize FastAPI project structure (`api`, `core`, `models`, `services`)
+- `[x]` Define `BaseBroker` and `BaseStrategy` abstract interface classes
+- `[x]` Implement `ReplayBroker` (local state historical execution)
+- `[x]` Implement `PaperBroker` (virtual live execution via WSS)
+- `[x]` Implement `LiveBroker` (CCXT direct exchange integration)
+- `[x]` Setup PostgreSQL with TimescaleDB extension for OHLCV data persistence
 
 ## 🔁 Phase 2: Replay Engine & Game Loop
-- `[ ]` Create `ReplaySession` state manager (tracks `current_index`, `play_speed`)
-- `[ ]` Implement the core async simulation game loop (`run_loop`)
-- `[ ]` Implement session controls (Play, Pause, Fast-Forward, Seek)
-- `[ ]` Create FastAPI WebSocket endpoints for real-time `tick` streaming
-- `[ ]` Implement Static Backtest mode (instant batch execution, no streaming)
-- `[ ]` Implement `/backtest/run` API endpoint for instant backtest results
+- `[x]` Create `ReplaySession` state manager (tracks `current_index`, `play_speed`)
+- `[x]` Implement the core async simulation game loop (`run_loop`)
+- `[x]` Implement session controls (Play, Pause, Fast-Forward, Seek)
+- `[x]` Create FastAPI WebSocket endpoints for real-time `tick` streaming
+- `[x]` Implement Static Backtest mode (instant batch execution, no streaming)
+- `[x]` Implement `/backtest/run` API endpoint for instant backtest results
 
 ## 📊 Phase 3: Analysis & Indicator Engine
 - `[ ]` Create Indicator calculation module (EMA, RSI, MACD, etc.)
