@@ -51,10 +51,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Build API endpoints to submit and monitor optimization jobs
 
 ## 🏢 Phase 8: Multi-Tenant SaaS Infrastructure
-- `[ ]` Configure PostgreSQL Row-Level Security (RLS) for `workspace_id` isolation
-- `[ ]` Implement NextAuth/Clerk JWT authentication flow
-- `[ ]` Encrypt CCXT API Keys at rest (AES-256-GCM)
-- `[ ]` Create Kubernetes (K8s) deployment manifests (API pods, Execution pods, HPA)
+- `[x]` Configure PostgreSQL Row-Level Security (RLS) for `workspace_id` isolation
+- `[x]` Implement NextAuth/Clerk JWT authentication flow
+- `[x]` Encrypt CCXT API Keys at rest (AES-256-GCM)
+- `[x]` Create Kubernetes (K8s) deployment manifests (API pods, Execution pods, HPA)
 
 ## 🛡️ Phase 9: Institutional Risk & Correlation Engine
 - `[ ]` Implement Global Portfolio Circuit Breakers (Max Drawdown limits)

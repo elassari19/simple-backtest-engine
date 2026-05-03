@@ -74,6 +74,18 @@ class Workspace(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class ExchangeAPIKeys(Base):
+    """Encrypted exchange API keys."""
+
+    __tablename__ = "exchange_api_keys"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    workspace_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    exchange = Column(String(50), nullable=False)
+    encrypted_keys = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class DatabaseManager:
     """Database manager with TimescaleDB support."""
 

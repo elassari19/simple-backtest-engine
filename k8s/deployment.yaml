@@ -1,0 +1,153 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trading-engine-config
+  namespace: default
+data:
+  REDIS_URL: "redis://redis-service:6379"
+  DATABASE_URL: "postgresql://postgres-service:5432/trading"
+  ENABLE_EVENT_LISTENING: "false"
+  CELERY_BROKER_URL: "redis://redis-service:6379/1"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: trading-engine-secrets
+  namespace: default
+type: Opaque
+stringData:
+  MASTER_ENCRYPTION_KEY: "change-me-in-production"
+  CLERK_SECRET_KEY: ""
+  CLERK_JWT_KEY: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-engine-api
+  namespace: default
+  labels:
+    app: trading-engine-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: trading-engine-api
+  template:
+    metadata:
+      labels:
+        app: trading-engine-api
+    spec:
+      containers:
+        - name: api
+          image: trading-engine/api:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: trading-engine-config
+            - secretRef:
+                name: trading-engine-secrets
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-engine-api
+  namespace: default
+spec:
+  selector:
+    app: trading-engine-api
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-engine-execution
+  namespace: default
+  labels:
+    app: trading-engine-execution
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: trading-engine-execution
+  template:
+    metadata:
+      labels:
+        app: trading-engine-execution
+    spec:
+      containers:
+        - name: execution
+          image: trading-engine/execution:latest
+          envFrom:
+            - configMapRef:
+                name: trading-engine-config
+            - secretRef:
+                name: trading-engine-secrets
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-engine-execution
+  namespace: default
+spec:
+  selector:
+    app: trading-engine-execution
+  ports:
+    - port: 8001
+      targetPort: 8001
+  clusterIP: None
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: trading-engine-api-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: trading-engine-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
