@@ -63,10 +63,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Build Correlation Heatmap visualization component for the frontend
 
 ## 🧠 Phase 10: Reinforcement Learning (RL) Allocator
-- `[ ]` Define RL Agent architecture (Contextual Bandit / PPO)
-- `[ ]` Define RL State vector and Action space (capital weights)
-- `[ ]` Implement Custom Reward Function ($R = \text{Return} - \lambda\cdot\text{DD} - \dots$)
-- `[ ]` Integrate RL Agent into the daily capital allocation cycle
+- `[x]` Define RL Agent architecture (Contextual Bandit / PPO)
+- `[x]` Define RL State vector and Action space (capital weights)
+- `[x]` Implement Custom Reward Function ($R = \text{Return} - \lambda\cdot\text{DD} - \dots$)
+- `[x]` Integrate RL Agent into the daily capital allocation cycle
 
 ## 🌍 Phase 11: Smart Exchange Routing
 - `[ ]` Implement cross-exchange real-time Order Book cache

@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import replay
 from app.api import webhooks
 from app.api import ai_strategy
+from app.api import rl_allocator
 
 
 @asynccontextmanager
@@ -43,6 +44,7 @@ app.add_middleware(
 app.include_router(replay.router)
 app.include_router(webhooks.router)
 app.include_router(ai_strategy.router)
+app.include_router(rl_allocator.router)
 
 
 @app.get("/health")
