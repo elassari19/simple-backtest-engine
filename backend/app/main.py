@@ -1,14 +1,34 @@
 """FastAPI application entry point."""
 
+import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import replay
+from app.api import webhooks
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.events.event_bus import event_bus
+    from app.events.outgoing_webhooks import outgoing_webhook_service
+
+    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
+    event_bus.redis_url = redis_url
+    await event_bus.connect()
+    if os.getenv("ENABLE_EVENT_LISTENING", "false").lower() == "true":
+        await event_bus.start_listening()
+    await outgoing_webhook_service.start()
+    yield
+    await outgoing_webhook_service.stop()
+    await event_bus.disconnect()
 
 app = FastAPI(
     title="Trading Engine API",
     description="Hybrid TradingView + MetaTrader platform",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -20,6 +40,7 @@ app.add_middleware(
 )
 
 app.include_router(replay.router)
+app.include_router(webhooks.router)
 
 
 @app.get("/health")

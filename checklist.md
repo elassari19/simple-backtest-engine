@@ -34,9 +34,9 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Build Drawing Tools (trendlines, zones, fibonacci levels)
 
 ## 📬 Phase 5: Event-Driven Messaging & Webhooks
-- `[ ]` Set up Redis Pub/Sub for the internal `EventBus`
-- `[ ]` Implement incoming webhook endpoints (e.g., TradingView signal ingestion)
-- `[ ]` Implement outgoing webhook service (Discord/Telegram execution notifications)
+- `[x]` Set up Redis Pub/Sub for the internal `EventBus`
+- `[x]` Implement incoming webhook endpoints (e.g., TradingView signal ingestion)
+- `[x]` Implement outgoing webhook service (Discord/Telegram execution notifications)
 
 ## 🤖 Phase 6: AI Strategy Generation & Secure Sandboxing
 - `[ ]` Define strict JSON Schema for the Strategy DSL
