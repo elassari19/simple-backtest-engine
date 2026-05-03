@@ -39,10 +39,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Implement outgoing webhook service (Discord/Telegram execution notifications)
 
 ## 🤖 Phase 6: AI Strategy Generation & Secure Sandboxing
-- `[ ]` Define strict JSON Schema for the Strategy DSL
-- `[ ]` Build AI Compiler to parse JSON DSL into executable Python strategy logic
-- `[ ]` Configure Ephemeral Docker Sandbox API (Memory/CPU limits, network=none)
-- `[ ]` Build `BrokerProxy` to bridge communication between the Sandbox and Host
+- `[x]` Define strict JSON Schema for the Strategy DSL
+- `[x]` Build AI Compiler to parse JSON DSL into executable Python strategy logic
+- `[x]` Configure Ephemeral Docker Sandbox API (Memory/CPU limits, network=none)
+- `[x]` Build `BrokerProxy` to bridge communication between the Sandbox and Host
 
 ## 🧬 Phase 7: Optimization & Distributed Research
 - `[ ]` Configure Celery worker cluster and Redis broker for distributed tasks
