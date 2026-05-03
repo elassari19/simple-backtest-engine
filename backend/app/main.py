@@ -10,6 +10,7 @@ from app.api import webhooks
 from app.api import ai_strategy
 from app.api import rl_allocator
 from app.api import routing
+from app.api import billing
 
 
 @asynccontextmanager
@@ -47,6 +48,7 @@ app.include_router(webhooks.router)
 app.include_router(ai_strategy.router)
 app.include_router(rl_allocator.router)
 app.include_router(routing.router)
+app.include_router(billing.router)
 
 
 @app.get("/health")
