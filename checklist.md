@@ -19,10 +19,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Implement `/backtest/run` API endpoint for instant backtest results
 
 ## 📊 Phase 3: Analysis & Indicator Engine
-- `[ ]` Create Indicator calculation module (EMA, RSI, MACD, etc.)
-- `[ ]` Implement real-time Unrealized PnL calculation loop
-- `[ ]` Implement Equity Curve tracking and generation
-- `[ ]` Format Buy/Sell trade marker payloads for the frontend
+- `[x]` Create Indicator calculation module (EMA, RSI, MACD, etc.)
+- `[x]` Implement real-time Unrealized PnL calculation loop
+- `[x]` Implement Equity Curve tracking and generation
+- `[x]` Format Buy/Sell trade marker payloads for the frontend
 
 ## 💻 Phase 4: Analytics Frontend & Visualization
 - `[ ]` Initialize Next.js 15 App Router + TailwindCSS project
