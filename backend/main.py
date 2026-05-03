@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from core.broker import ReplayBroker, PaperBroker, LiveBroker
 from core.types import BrokerType, Candle, TimeFrame
+from app.api.optimization import router as optimization_router
 
 
 class BrokerConfig(BaseModel):
@@ -58,6 +59,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(optimization_router)
 
 
 @app.get("/")

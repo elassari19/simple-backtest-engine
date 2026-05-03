@@ -45,10 +45,10 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Build `BrokerProxy` to bridge communication between the Sandbox and Host
 
 ## 🧬 Phase 7: Optimization & Distributed Research
-- `[ ]` Configure Celery worker cluster and Redis broker for distributed tasks
-- `[ ]` Implement Genetic Algorithm (GA) for strategy parameter optimization
-- `[ ]` Implement Walk-Forward validation pipeline (Train/Test rolling windows)
-- `[ ]` Build API endpoints to submit and monitor optimization jobs
+- `[x]` Configure Celery worker cluster and Redis broker for distributed tasks
+- `[x]` Implement Genetic Algorithm (GA) for strategy parameter optimization
+- `[x]` Implement Walk-Forward validation pipeline (Train/Test rolling windows)
+- `[x]` Build API endpoints to submit and monitor optimization jobs
 
 ## 🏢 Phase 8: Multi-Tenant SaaS Infrastructure
 - `[ ]` Configure PostgreSQL Row-Level Security (RLS) for `workspace_id` isolation
