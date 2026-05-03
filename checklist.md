@@ -25,13 +25,13 @@ This is the comprehensive task checklist to build the TradingView + MetaTrader h
 - `[x]` Format Buy/Sell trade marker payloads for the frontend
 
 ## 💻 Phase 4: Analytics Frontend & Visualization
-- `[ ]` Initialize Next.js 15 App Router + TailwindCSS project
-- `[ ]` Integrate `lightweight-charts` into a main Chart component
-- `[ ]` Create WebSocket client state manager (e.g., Zustand) to handle incoming ticks
-- `[ ]` Build Replay Control panel UI (Play/Pause buttons, speed slider)
-- `[ ]` Build Strategy Editor with Monaco (Python syntax highlighting)
-- `[ ]` Build Trading Panel UI (order entry, position view)
-- `[ ]` Build Drawing Tools (trendlines, zones, fibonacci levels)
+- `[x]` Initialize Next.js 15 App Router + TailwindCSS project
+- `[x]` Integrate `lightweight-charts` into a main Chart component
+- `[x]` Create WebSocket client state manager (e.g., Zustand) to handle incoming ticks
+- `[x]` Build Replay Control panel UI (Play/Pause buttons, speed slider)
+- `[x]` Build Strategy Editor with Monaco (Python syntax highlighting)
+- `[x]` Build Trading Panel UI (order entry, position view)
+- `[x]` Build Drawing Tools (trendlines, zones, fibonacci levels)
 
 ## 📬 Phase 5: Event-Driven Messaging & Webhooks
 - `[ ]` Set up Redis Pub/Sub for the internal `EventBus`
