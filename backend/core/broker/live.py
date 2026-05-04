@@ -7,6 +7,7 @@ from uuid import uuid4
 import ccxt
 
 from core.broker.base import BaseBroker
+from core.data.fetcher import HistoricalDataFetcher
 from core.types import (
     Order,
     OrderSide,
@@ -40,6 +41,12 @@ class LiveBroker(BaseBroker):
         self.testnet = testnet
         self._exchange: Optional[ccxt.Exchange] = None
         self._connected = False
+        self._fetcher = HistoricalDataFetcher(
+            exchange_id=exchange_id,
+            api_key=api_key,
+            api_secret=api_secret,
+            testnet=testnet,
+        )
 
     async def connect(self) -> None:
         """Initialize CCXT exchange connection."""
@@ -237,31 +244,11 @@ class LiveBroker(BaseBroker):
         start: datetime,
         end: datetime,
     ) -> List[Candle]:
-        """Fetch historical OHLCV data from exchange."""
-        if not self._exchange:
-            return []
+        """Fetch historical OHLCV data from exchange.
         
-        ccxt_timeframe = self._map_timeframe(timeframe)
-        
-        try:
-            ohlcv = await self._exchange.fetch_ohlcv(
-                symbol, ccxt_timeframe, since=int(start.timestamp() * 1000)
-            )
-            
-            return [
-                Candle(
-                    timestamp=datetime.fromtimestamp(c[0] / 1000),
-                    open=c[1],
-                    high=c[2],
-                    low=c[3],
-                    close=c[4],
-                    volume=c[5],
-                )
-                for c in ohlcv
-                if datetime.fromtimestamp(c[0] / 1000) <= end
-            ]
-        except Exception:
-            return []
+        Uses chunked fetching (week for <4h, month for >=4h) with retry logic.
+        """
+        return await self._fetcher.fetch_all(symbol, timeframe, start, end)
 
     def _map_order_type(self, order_type: OrderType) -> str:
         """Map internal order type to CCXT order type."""

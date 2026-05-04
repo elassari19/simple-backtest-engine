@@ -209,6 +209,39 @@ async def get_session_info(session_id: str) -> Dict[str, Any]:
     return info
 
 
+@router.get("/chart/{symbol}")
+async def get_chart_data(
+    symbol: str,
+    timeframe: str = "1h",
+    start_date: str = "2024-01-01",
+    end_date: str = "2024-12-31",
+    limit: int = 1000
+) -> Dict[str, Any]:
+    """Fetch OHLCV chart data for a given symbol pair (e.g., btcusdt)."""
+    candles = _load_candles(symbol.upper(), timeframe, start_date, end_date)
+    
+    if not candles:
+        raise HTTPException(status_code=404, detail="No chart data found")
+    
+    candles = candles[:limit]
+    
+    return {
+        "symbol": symbol.upper(),
+        "timeframe": timeframe,
+        "candles": [
+            {
+                "time": c.timestamp.isoformat(),
+                "open": c.open,
+                "high": c.high,
+                "low": c.low,
+                "close": c.close,
+                "volume": c.volume,
+            }
+            for c in candles
+        ]
+    }
+
+
 @router.websocket("/ws/{session_id}")
 async def websocket_replay(websocket: WebSocket, session_id: str):
     """WebSocket endpoint for real-time tick streaming."""

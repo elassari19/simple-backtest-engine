@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from core.optimization.ga import GeneticAlgorithm, GAConfig, GAParams
 from core.optimization.walkforward import WalkForwardValidator, WalkForwardConfig
 
-from backend.celery_app import celery_app
+from celery_app import celery_app
 
 
 class OptimizationStatus(str, Enum):
