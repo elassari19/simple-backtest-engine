@@ -1,4 +1,4 @@
-"""Historical Data Fetcher - CCXT data fetching with chunking and retry logic."""
+"""Historical Data Fetcher - CCXT data fetching with count-based pagination."""
 
 import asyncio
 from datetime import datetime, timedelta
@@ -15,15 +15,13 @@ class DataFetchError(Exception):
 
 
 class HistoricalDataFetcher:
-    """Fetches historical OHLCV data from exchanges in chunks.
+    """Fetches historical OHLCV data from exchanges using count-based pagination.
     
-    Timeframes < 4h: fetch by week
-    Timeframes >= 4h: fetch by month
-    
-    Supports async generator pattern for lazy loading during replay.
+    Uses a fixed candle count per request (default 1000) to respect exchange limits.
+    Automatically paginates backward/forward through the date range.
     """
 
-    CHUNK_THRESHOLD = TimeFrame.H4
+    DEFAULT_LIMIT = 1000
 
     def __init__(
         self,
@@ -33,6 +31,7 @@ class HistoricalDataFetcher:
         testnet: bool = True,
         max_retries: int = 3,
         base_delay: float = 1.0,
+        limit: int = DEFAULT_LIMIT,
     ):
         self.exchange_id = exchange_id
         self.api_key = api_key
@@ -40,6 +39,7 @@ class HistoricalDataFetcher:
         self.testnet = testnet
         self.max_retries = max_retries
         self.base_delay = base_delay
+        self.limit = limit
         self._exchange: Optional[ccxt.Exchange] = None
 
     async def _get_exchange(self) -> ccxt.Exchange:
@@ -59,66 +59,37 @@ class HistoricalDataFetcher:
         self._exchange = exchange_class(config)
         return self._exchange
 
-    def get_chunk_size(self, timeframe: TimeFrame) -> str:
-        """Determine chunk size based on timeframe.
-        
-        Returns:
-            "week" for timeframes < 4h
-            "month" for timeframes >= 4h
-        """
-        timeframes_below_4h = {
-            TimeFrame.M1,
-            TimeFrame.M5,
-            TimeFrame.M15,
-            TimeFrame.M30,
-            TimeFrame.H1,
-        }
-        if timeframe in timeframes_below_4h:
-            return "week"
-        return "month"
-
-    def _calculate_chunk_boundaries(
-        self,
-        start: datetime,
-        end: datetime,
-        chunk_size: str,
-    ) -> list[tuple[datetime, datetime]]:
-        """Calculate start/end boundaries for each chunk."""
-        chunks = []
-        current = start
-
-        while current < end:
-            if chunk_size == "week":
-                chunk_end = current + timedelta(days=7)
-            else:
-                if current.month == 12:
-                    chunk_end = datetime(current.year + 1, 1, 1)
-                else:
-                    chunk_end = datetime(current.year, current.month + 1, 1)
-
-            chunk_end = min(chunk_end, end)
-            chunks.append((current, chunk_end))
-            current = chunk_end
-
-        return chunks
-
     async def _fetch_with_retry(
         self,
         symbol: str,
         timeframe: str,
-        since_ms: int,
-        until_ms: int,
+        since_ms: Optional[int] = None,
+        limit: Optional[int] = None,
+        end_time_ms: Optional[int] = None,
     ) -> list[list]:
-        """Fetch data with exponential backoff retry."""
+        """Fetch data with exponential backoff retry.
+        
+        Args:
+            symbol: Trading pair symbol (e.g., 'BTC/USDT')
+            timeframe: Timeframe string (e.g., '1h', '1d')
+            since_ms: Start time in milliseconds (fetch candles FROM this time)
+            limit: Max candles to fetch per request
+            end_time_ms: End time in milliseconds (fetch candles BEFORE this time)
+        """
         exchange = await self._get_exchange()
 
         for attempt in range(self.max_retries):
             try:
+                params = {}
+                if end_time_ms is not None:
+                    params["endTime"] = end_time_ms
+
                 ohlcv = await exchange.fetch_ohlcv(
                     symbol,
                     timeframe,
                     since=since_ms,
-                    until=until_ms,
+                    limit=limit,
+                    params=params,
                 )
                 return ohlcv
 
@@ -140,27 +111,31 @@ class HistoricalDataFetcher:
         start: datetime,
         end: datetime,
     ) -> AsyncGenerator[tuple[datetime, datetime, list[Candle]], None]:
-        """Async generator that yields chunks of historical data.
+        """Async generator that yields chunks of historical data using count-based pagination.
+        
+        Each chunk contains up to `self.limit` candles. Pagination works by using the
+        timestamp of the last candle in each batch as the `since` for the next batch.
         
         Yields:
             Tuple of (chunk_start, chunk_end, candles) for each chunk
-            
-        Caller handles:
-            - When to call next chunk (e.g., when replay reaches end of current chunk)
-            - Appending candles to replay session
         """
-        chunk_size = self.get_chunk_size(timeframe)
         ccxt_timeframe = timeframe.value
+        since_ms = int(start.timestamp() * 1000)
+        end_ms = int(end.timestamp() * 1000)
+        if end.hour == 0 and end.minute == 0 and end.second == 0:
+            end_ms += int(timedelta(days=1).total_seconds() * 1000)
 
-        boundaries = self._calculate_chunk_boundaries(start, end, chunk_size)
-
-        for chunk_start, chunk_end in boundaries:
-            since_ms = int(chunk_start.timestamp() * 1000)
-            until_ms = int(chunk_end.timestamp() * 1000)
-
+        while since_ms < end_ms:
             raw_ohlcv = await self._fetch_with_retry(
-                symbol, ccxt_timeframe, since_ms, until_ms
+                symbol,
+                ccxt_timeframe,
+                since_ms=since_ms,
+                limit=self.limit,
+                end_time_ms=end_ms,
             )
+
+            if not raw_ohlcv:
+                break
 
             candles = [
                 Candle(
@@ -174,7 +149,11 @@ class HistoricalDataFetcher:
                 for c in raw_ohlcv
             ]
 
+            chunk_start = candles[0].timestamp
+            chunk_end = candles[-1].timestamp
             yield chunk_start, chunk_end, candles
+
+            since_ms = int(chunk_end.timestamp() * 1000) + 1
 
     async def fetch_all(
         self,
@@ -202,7 +181,7 @@ class HistoricalDataFetcher:
     ) -> list[Candle]:
         """Fetch a single chunk of data.
         
-        Convenience method for fetching one week's/month's data.
+        Convenience method for fetching one batch of candles.
         """
         async for _, _, candles in self.fetch_chunks(symbol, timeframe, start, end):
             return candles
