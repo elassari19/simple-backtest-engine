@@ -15,8 +15,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..dependencies import get_db, get_current_user
-from ...core.billing import (
+from app.dependencies import get_db, get_current_user
+from core.billing import (
     UsageTracker,
     get_usage_tracker,
     StripeBillingService,

@@ -2,10 +2,12 @@
 
 import asyncio
 import json
+import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 
+import redis.asyncio as redis
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -20,6 +22,16 @@ router = APIRouter(prefix="/replay", tags=["replay"])
 
 _sessions: Dict[str, ReplaySession] = {}
 _brokers: Dict[str, ReplayBroker] = {}
+
+_redis_client: Optional[redis.Redis] = None
+
+
+async def get_redis() -> redis.Redis:
+    global _redis_client
+    if _redis_client is None:
+        redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
+        _redis_client = redis.from_url(redis_url, decode_responses=True)
+    return _redis_client
 
 
 class BacktestRequest(BaseModel):
@@ -47,7 +59,7 @@ class BacktestResult(BaseModel):
 async def run_static_backtest(request: BacktestRequest) -> BacktestResult:
     """Run instant batch backtest without streaming."""
     session_id = str(uuid.uuid4())
-    candles = _load_candles(request.symbol, request.timeframe, request.start_date, request.end_date)
+    candles = await _load_candles(request.symbol, request.timeframe, request.start_date, request.end_date)
     if not candles:
         raise HTTPException(status_code=404, detail="No historical data found")
 
@@ -105,7 +117,7 @@ async def run_static_backtest(request: BacktestRequest) -> BacktestResult:
 async def start_replay_session(symbol: str, timeframe: str, initial_balance: float = 10000.0) -> Dict[str, Any]:
     """Create and start a new replay session."""
     session_id = str(uuid.uuid4())
-    candles = _load_candles(symbol, timeframe, "2024-01-01", "2024-12-31")
+    candles = await _load_candles(symbol, timeframe, "2024-01-01", "2024-12-31")
 
     if not candles:
         raise HTTPException(status_code=404, detail="No historical data found")
@@ -218,7 +230,9 @@ async def get_chart_data(
     limit: int = 1000
 ) -> Dict[str, Any]:
     """Fetch OHLCV chart data for a given symbol pair (e.g., btcusdt)."""
-    candles = _load_candles(symbol.upper(), timeframe, start_date, end_date)
+    print(f"[CHART] Request: symbol={symbol}, timeframe={timeframe}")
+    candles = await _load_candles(symbol.upper(), timeframe, start_date, end_date)
+    print(f"[CHART] Loaded {len(candles)} candles")
     
     if not candles:
         raise HTTPException(status_code=404, detail="No chart data found")
@@ -266,8 +280,8 @@ async def websocket_replay(websocket: WebSocket, session_id: str):
         ws_manager.disconnect(session_id, websocket)
 
 
-def _load_candles(symbol: str, timeframe: str, start_date: str, end_date: str) -> List[Candle]:
-    """Load historical candles from database or generate sample data."""
+async def _load_candles(symbol: str, timeframe: str, start_date: str, end_date: str) -> List[Candle]:
+    """Load historical candles from database, or generate sample data."""
     try:
         from database.manager import DatabaseManager
         db = DatabaseManager("postgresql://localhost:5432/trading", enable_hypertable=False)
@@ -282,16 +296,42 @@ def _load_candles(symbol: str, timeframe: str, start_date: str, end_date: str) -
     except Exception:
         pass
 
-    return _generate_sample_candles(symbol, timeframe, 1000)
+    candles = _generate_sample_candles(symbol, timeframe, 1000, start_date, end_date)
+    
+    return candles
 
 
-def _generate_sample_candles(symbol: str, timeframe: str, count: int) -> List[Candle]:
+async def _cache_candles(cache_key: str, candles: List[Candle]) -> None:
+    """Cache candles to Redis with TTL."""
+    r = await get_redis()
+    data = json.dumps([
+        {
+            "time": c.timestamp.isoformat(),
+            "open": c.open,
+            "high": c.high,
+            "low": c.low,
+            "close": c.close,
+            "volume": c.volume,
+        }
+        for c in candles
+    ])
+    await r.setex(cache_key, 3600, data)  # 1 hour TTL
+
+
+def _generate_sample_candles(symbol: str, timeframe: str, count: int, start_date: str = None, end_date: str = None) -> List[Candle]:
     """Generate sample candles for testing."""
     import random
     base_price = 40000.0 if "BTC" in symbol else 100.0
     candles = []
-    base_time = datetime(2024, 1, 1)
-
+    
+    if start_date:
+        base_time = datetime.fromisoformat(start_date)
+    else:
+        base_time = datetime.now()
+    
+    interval_hours = {"1m": 1/60, "5m": 5/60, "15m": 15/60, "30m": 30/60, "1h": 1, "2h": 2, "4h": 4, "6h": 6, "12h": 12, "1D": 24, "1W": 24*7, "1M": 24*30}.get(timeframe, 1)
+    interval_delta = timedelta(hours=interval_hours)
+    
     for i in range(count):
         change = random.uniform(-0.02, 0.02)
         close = base_price * (1 + change)
@@ -307,6 +347,7 @@ def _generate_sample_candles(symbol: str, timeframe: str, count: int) -> List[Ca
             close=close,
             volume=random.uniform(100, 1000),
         ))
+        base_time += interval_delta
         base_price = close
 
     return candles

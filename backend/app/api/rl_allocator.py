@@ -8,8 +8,8 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..dependencies import get_db, get_current_user
-from ...core.rl_allocator import (
+from app.dependencies import get_db, get_current_user
+from core.rl_allocator import (
     RLConfig,
     RLAlgorithm,
     RLAllocatorAgent,
