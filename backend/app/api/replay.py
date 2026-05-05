@@ -15,9 +15,8 @@ from sqlalchemy.orm import Session
 from app.ws.manager import ws_manager, create_tick_payload, create_trade_payload
 from core.broker.replay import ReplayBroker
 from core.replay.session import ReplaySession, ReplayState, ReplaySpeed
-from core.types import Candle, TimeFrame
-from core.data.fetcher import HistoricalDataFetcher
-from database.manager import DatabaseManager
+from core.types import Candle
+from core.data.local_loader import load_local_candles_by_date
 
 router = APIRouter(prefix="/replay", tags=["replay"])
 
@@ -228,7 +227,6 @@ async def get_chart_data(
     timeframe: str = "1h",
     start_date: str = "2024-01-01",
     end_date: str = "2024-12-31",
-    limit: int = 1000
 ) -> Dict[str, Any]:
     """Fetch OHLCV chart data for a given symbol pair (e.g., btcusdt)."""
     print(f"[CHART] Request: symbol={symbol}, timeframe={timeframe}")
@@ -237,8 +235,6 @@ async def get_chart_data(
     
     if not candles:
         raise HTTPException(status_code=404, detail="No chart data found")
-    
-    candles = candles[-limit:] if len(candles) > limit else candles
     
     return {
         "symbol": symbol.upper(),
@@ -282,41 +278,17 @@ async def websocket_replay(websocket: WebSocket, session_id: str):
 
 
 async def _load_candles(symbol: str, timeframe: str, start_date: str, end_date: str) -> List[Candle]:
-    """Load historical candles from CCXT, database, or generate sample data."""
-    tf_map = {"1m": TimeFrame.M1, "5m": TimeFrame.M5, "15m": TimeFrame.M15, "30m": TimeFrame.M30, "1h": TimeFrame.H1, "4h": TimeFrame.H4, "1d": TimeFrame.D1, "1w": TimeFrame.W1}
-    tf = tf_map.get(timeframe, TimeFrame.H1)
-    
+    """Load historical candles from local files only."""
     try:
-        fetcher = HistoricalDataFetcher(exchange_id="binance", testnet=True)
-        candles = await fetcher.fetch_all(
-            symbol.upper(),
-            tf,
-            datetime.fromisoformat(start_date),
-            datetime.fromisoformat(end_date),
-        )
+        candles = load_local_candles_by_date(symbol.upper(), start_date, end_date)
         if candles:
-            print(f"[CHART] Fetched {len(candles)} real candles from CCXT")
+            print(f"[CHART] Loaded {len(candles)} candles from local files")
             return candles
     except Exception as e:
-        print(f"[CHART] CCXT fetch failed: {e}")
+        print(f"[CHART] Local file load failed: {e}")
     
-    try:
-        from database.manager import DatabaseManager
-        db = DatabaseManager("postgresql://localhost:5432/trading", enable_hypertable=False)
-        candles = db.get_ohlcv(
-            symbol,
-            timeframe,
-            datetime.fromisoformat(start_date),
-            datetime.fromisoformat(end_date),
-        )
-        if candles:
-            return candles
-    except Exception:
-        pass
-
-    candles = _generate_sample_candles(symbol, timeframe, 1000, start_date, end_date)
-    
-    return candles
+    print("[CHART] No data found in local files")
+    return []
 
 
 async def _cache_candles(cache_key: str, candles: List[Candle]) -> None:

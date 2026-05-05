@@ -12,6 +12,7 @@ from app.api import replay
 from app.api import webhooks
 from app.api import ai_strategy
 from app.api import routing
+from app.api import upload
 from app.api.optimization import router as optimization_router
 from app.api.risk import router as risk_router
 from app.api.markets_router import router as markets_router
@@ -93,6 +94,7 @@ app.include_router(replay.router)
 app.include_router(webhooks.router)
 app.include_router(ai_strategy.router)
 app.include_router(routing.router)
+app.include_router(upload.router)
 if HAS_EXTRA_MODULES:
     app.include_router(rl_allocator.router)
     app.include_router(billing.router)
