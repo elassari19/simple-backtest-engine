@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useMemo } from 'react';
-import { createChart, CandlestickSeries, CandlestickData, Time, ISeriesApi } from 'lightweight-charts';
+import { createChart, CandlestickSeries, CandlestickData, Time, ISeriesApi, MouseEventParams, LineSeries } from 'lightweight-charts';
 import { useReplayStore, CandleData } from '@/stores/replayStore';
 
 interface ChartProps {
@@ -9,31 +9,24 @@ interface ChartProps {
   timeframe: string;
   height?: number;
   onCrosshairMove?: (candle: CandleData | null) => void;
+  onOpenReplayModal?: () => void;
 }
 
 const TIMEFRAME_MINUTES: Record<string, number> = {
-  '1m': 1,
-  '5m': 5,
-  '15m': 15,
-  '30m': 30,
-  '1h': 60,
-  '2h': 120,
-  '4h': 240,
-  '6h': 360,
-  '12h': 720,
-  '1D': 1440,
-  '1W': 10080,
-  '1M': 43200,
+  '1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '2h': 120,
+  '4h': 240, '6h': 360, '12h': 720, '1D': 1440, '1W': 10080, '1M': 43200,
 };
 
 function aggregateCandles(candles: CandleData[], timeframe: string): CandleData[] {
   const minutes = TIMEFRAME_MINUTES[timeframe] || 60;
-  
   if (!candles.length) return candles;
   
-  const sorted = [...candles].sort((a, b) => 
-    new Date(a.time).getTime() - new Date(b.time).getTime()
-  );
+  // Remove duplicates by time first
+  const uniqueMap = new Map<string, CandleData>();
+  for (const c of candles) {
+    uniqueMap.set(c.time, c);
+  }
+  const sorted = [...uniqueMap.values()].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
   
   if (minutes <= 1) return sorted;
 
@@ -42,7 +35,6 @@ function aggregateCandles(candles: CandleData[], timeframe: string): CandleData[
 
   for (const candle of sorted) {
     if (!candle.time) continue;
-
     const candleTime = new Date(candle.time).getTime();
     const bucketTimeMs = Math.floor(candleTime / (minutes * 60000)) * (minutes * 60000);
     const bucketTime = new Date(bucketTimeMs).toISOString();
@@ -54,17 +46,9 @@ function aggregateCandles(candles: CandleData[], timeframe: string): CandleData[
       currentBucket.volume += candle.volume;
     } else {
       if (currentBucket) aggregated.push(currentBucket);
-      currentBucket = {
-        time: bucketTime,
-        open: candle.open,
-        high: candle.high,
-        low: candle.low,
-        close: candle.close,
-        volume: candle.volume,
-      };
+      currentBucket = { time: bucketTime, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume };
     }
   }
-
   if (currentBucket) aggregated.push(currentBucket);
   return aggregated;
 }
@@ -72,28 +56,32 @@ function aggregateCandles(candles: CandleData[], timeframe: string): CandleData[
 function candleToChartData(candles: CandleData[]): CandlestickData<Time>[] {
   return candles.map((candle) => ({
     time: Math.floor(new Date(candle.time).getTime() / 1000) as Time,
-    open: candle.open,
-    high: candle.high,
-    low: candle.low,
-    close: candle.close,
+    open: candle.open, high: candle.high, low: candle.low, close: candle.close,
   }));
 }
 
-export function Chart({ pair, timeframe, height = 500, onCrosshairMove }: ChartProps) {
+export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenReplayModal }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
+  const chartRef = useRef<any>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const lineSeriesRef = useRef<any>(null);
+  const priceLinesRef = useRef<any[]>([]);
   const isInitialized = useRef(false);
 
-  const { candles, fetchChartData, isLoading, setFocusedCandle } = useReplayStore();
+  const { candles, fetchChartData, isLoading, setFocusedCandle, replayMode, currentIndex, setCurrentIndex, setReplayMode, positions, timeframe: tf } = useReplayStore();
+
+  const openPositions = useMemo(() => {
+    if (!replayMode) return [];
+    return positions.filter(p => !p.closed_at);
+  }, [positions, replayMode]);
 
   const processedData = useMemo(() => {
-    return candleToChartData(aggregateCandles(candles, timeframe));
-  }, [candles, timeframe]);
+    const aggregated = aggregateCandles(candles, timeframe);
+    if (!replayMode) return candleToChartData(aggregated);
+    return candleToChartData(aggregated.slice(0, currentIndex + 1));
+  }, [candles, timeframe, replayMode, currentIndex]);
 
-  useEffect(() => {
-    fetchChartData(pair, timeframe);
-  }, [pair, timeframe, fetchChartData]);
+  useEffect(() => { fetchChartData(pair, timeframe); }, [pair, timeframe, fetchChartData]);
 
   useEffect(() => {
     if (!containerRef.current || isInitialized.current) return;
@@ -102,80 +90,96 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove }: ChartP
     const chart = createChart(containerRef.current, {
       width: containerRef.current.clientWidth,
       height,
-      layout: {
-        background: { color: '#131722' },
-        textColor: '#d1d4dc',
-      },
-      grid: {
-        vertLines: { color: '#242832' },
-        horzLines: { color: '#242832' },
-      },
-      crosshair: {
-        mode: 0,
-      },
-      timeScale: {
-        borderColor: '#2a2e39',
-        timeVisible: true,
-        secondsVisible: false,
-      },
+      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+      grid: { vertLines: { color: '#242832' }, horzLines: { color: '#242832' } },
+      crosshair: { mode: 0 },
+      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false },
       rightPriceScale: { borderColor: '#2a2e39' },
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      borderUpColor: '#26a69a',
-      borderDownColor: '#ef5350',
-      wickUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
+      upColor: '#26a69a', downColor: '#ef5350',
+      borderUpColor: '#26a69a', borderDownColor: '#ef5350',
+      wickUpColor: '#26a69a', wickDownColor: '#ef5350',
     });
+
+    const lineSeries = chart.addSeries(LineSeries, { color: '#2962ff', lineWidth: 2, lineStyle: 2, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false });
 
     chartRef.current = chart;
     seriesRef.current = series;
+    lineSeriesRef.current = lineSeries;
 
     if (processedData.length > 0) {
       series.setData(processedData);
       chart.timeScale().fitContent();
     }
 
-    const handleCrosshairMove = (param: unknown) => {
-      const p = param as { seriesData?: Map<ISeriesApi<'Candlestick'>, CandlestickData> };
-      if (!p.seriesData) {
+    const handleCrosshairMove = (param: MouseEventParams) => {
+      const data = param.seriesData?.get(series);
+      if (!data || !('open' in data)) {
         setFocusedCandle(null);
         onCrosshairMove?.(null);
         return;
       }
-      const data = p.seriesData.get(series);
-      if (data) {
+      
+      const ohlcData = data as CandlestickData<Time>;
+      let candleIndex = -1;
+      const dataTime = ohlcData.time as number;
+      for (let i = 0; i < candles.length; i++) {
+        if (Math.floor(new Date(candles[i].time).getTime() / 1000) === dataTime) {
+          candleIndex = i;
+          break;
+        }
+      }
+
+      if (replayMode && candleIndex >= 0) {
+        setCurrentIndex(candleIndex);
+      } else if (!replayMode) {
         const candle: CandleData = {
-          time: new Date((data.time as number) * 1000).toISOString(),
-          open: data.open,
-          high: data.high,
-          low: data.low,
-          close: data.close,
+          time: new Date((ohlcData.time as number) * 1000).toISOString(),
+          open: ohlcData.open,
+          high: ohlcData.high,
+          low: ohlcData.low,
+          close: ohlcData.close,
           volume: 0,
         };
         setFocusedCandle(candle);
         onCrosshairMove?.(candle);
-      } else {
-        setFocusedCandle(null);
-        onCrosshairMove?.(null);
       }
     };
 
     chart.subscribeCrosshairMove(handleCrosshairMove);
 
+    containerRef.current?.addEventListener('dblclick', () => {
+      if (onOpenReplayModal) {
+        setReplayMode(true);
+        onOpenReplayModal();
+      }
+    });
+
+    const handleClick = (param: MouseEventParams) => {
+      if (replayMode && param.time) {
+        const clickTime = param.time as number;
+        for (let i = 0; i < candles.length; i++) {
+          if (Math.floor(new Date(candles[i].time).getTime() / 1000) === clickTime) {
+            setCurrentIndex(i);
+            break;
+          }
+        }
+      }
+    };
+
+    chart.subscribeClick(handleClick);
+
     const resizeObserver = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect;
-      if (width > 0 && height > 0) {
-        chart.applyOptions({ width, height });
-      }
+      if (width > 0 && height > 0) chart.applyOptions({ width, height });
     });
     resizeObserver.observe(containerRef.current);
 
     return () => {
       resizeObserver.disconnect();
-      (chart as unknown as { destroy: () => void }).destroy();
+      try { (chart as any).destroy(); } catch (e) {}
     };
   }, []);
 
@@ -185,6 +189,52 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove }: ChartP
       chartRef.current?.timeScale().fitContent();
     }
   }, [processedData]);
+
+  // Add/remove price lines for open positions
+  useEffect(() => {
+    if (!seriesRef.current) return;
+
+    priceLinesRef.current.forEach((line: any) => line.destroy());
+    priceLinesRef.current = [];
+
+    if (!replayMode || openPositions.length === 0) return;
+
+    openPositions.forEach((pos) => {
+      const openLine = seriesRef.current?.createPriceLine({
+        price: pos.entry_price,
+        color: pos.side === 'buy' ? '#26a69a' : '#ef5350',
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: `Open: ${pos.entry_price.toFixed(2)}`,
+      });
+      if (openLine) priceLinesRef.current.push(openLine);
+
+      if (pos.take_profit) {
+        const tpLine = seriesRef.current?.createPriceLine({
+          price: pos.take_profit,
+          color: '#26a69a',
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `TP: ${pos.take_profit.toFixed(2)}`,
+        });
+        if (tpLine) priceLinesRef.current.push(tpLine);
+      }
+
+      if (pos.stop_loss) {
+        const slLine = seriesRef.current?.createPriceLine({
+          price: pos.stop_loss,
+          color: '#ef5350',
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `SL: ${pos.stop_loss.toFixed(2)}`,
+        });
+        if (slLine) priceLinesRef.current.push(slLine);
+      }
+    });
+  }, [replayMode, openPositions]);
 
   return (
     <div ref={containerRef} className="w-full relative" style={{ height }}>
