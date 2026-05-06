@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useMemo } from 'react';
-import { createChart, CandlestickSeries, CandlestickData, Time, IChartApi, ISeriesApi } from 'lightweight-charts';
+import { createChart, CandlestickSeries, CandlestickData, Time, ISeriesApi } from 'lightweight-charts';
 import { useReplayStore, CandleData } from '@/stores/replayStore';
 
 interface ChartProps {
   pair: string;
   timeframe: string;
   height?: number;
+  onCrosshairMove?: (candle: CandleData | null) => void;
 }
 
 const TIMEFRAME_MINUTES: Record<string, number> = {
@@ -78,13 +79,13 @@ function candleToChartData(candles: CandleData[]): CandlestickData<Time>[] {
   }));
 }
 
-export function Chart({ pair, timeframe, height = 500 }: ChartProps) {
+export function Chart({ pair, timeframe, height = 500, onCrosshairMove }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const isInitialized = useRef(false);
 
-  const { candles, fetchChartData, isLoading } = useReplayStore();
+  const { candles, fetchChartData, isLoading, setFocusedCandle } = useReplayStore();
 
   const processedData = useMemo(() => {
     return candleToChartData(aggregateCandles(candles, timeframe));
@@ -136,6 +137,33 @@ export function Chart({ pair, timeframe, height = 500 }: ChartProps) {
       series.setData(processedData);
       chart.timeScale().fitContent();
     }
+
+    const handleCrosshairMove = (param: unknown) => {
+      const p = param as { seriesData?: Map<ISeriesApi<'Candlestick'>, CandlestickData> };
+      if (!p.seriesData) {
+        setFocusedCandle(null);
+        onCrosshairMove?.(null);
+        return;
+      }
+      const data = p.seriesData.get(series);
+      if (data) {
+        const candle: CandleData = {
+          time: new Date((data.time as number) * 1000).toISOString(),
+          open: data.open,
+          high: data.high,
+          low: data.low,
+          close: data.close,
+          volume: 0,
+        };
+        setFocusedCandle(candle);
+        onCrosshairMove?.(candle);
+      } else {
+        setFocusedCandle(null);
+        onCrosshairMove?.(null);
+      }
+    };
+
+    chart.subscribeCrosshairMove(handleCrosshairMove);
 
     const resizeObserver = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect;

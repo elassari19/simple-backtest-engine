@@ -16,6 +16,7 @@ export interface CandleData {
 interface ReplayState {
   candles: CandleData[];
   lastCandle: CandleData | null;
+  focusedCandle: CandleData | null;
   balance: number;
   unrealizedPnl: number;
   isLoading: boolean;
@@ -27,6 +28,7 @@ interface ReplayState {
   
   setCandles: (candles: CandleData[]) => void;
   setLastCandle: (candle: CandleData | null) => void;
+  setFocusedCandle: (candle: CandleData | null) => void;
   setBalance: (balance: number) => void;
   setUnrealizedPnl: (pnl: number) => void;
   appendCandles: (newCandles: CandleData[]) => void;
@@ -45,6 +47,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 export const useReplayStore = create<ReplayState>((set, get) => ({
   candles: [],
   lastCandle: null,
+  focusedCandle: null,
   balance: 10000,
   unrealizedPnl: 0,
   isLoading: false,
@@ -56,7 +59,9 @@ export const useReplayStore = create<ReplayState>((set, get) => ({
 
   setCandles: (candles) => set({ candles }),
   
-  setLastCandle: (candle) => set({ lastCandle: candle }),
+setLastCandle: (candle) => set({ lastCandle: candle }),
+  
+  setFocusedCandle: (candle) => set({ focusedCandle: candle }),
   
   setBalance: (balance) => set({ balance }),
   

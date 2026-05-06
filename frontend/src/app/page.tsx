@@ -14,7 +14,7 @@ export default function Home() {
   const [isTimeframePickerOpen, setIsTimeframePickerOpen] = useState(false);
   const [symbolSearch, setSymbolSearch] = useState('');
   
-  const { fetchChartData, isLoading, error, candles } = useReplayStore();
+  const { fetchChartData, isLoading, error, candles, lastCandle, focusedCandle } = useReplayStore();
   const { exchanges, symbols, selectedExchange, fetchExchanges, fetchSymbols, setSelectedExchange } = useMarketsStore();
 
   useEffect(() => {
@@ -91,18 +91,26 @@ export default function Home() {
           {/* Price Display */}
           {candles.length > 0 && (
             <div className="flex items-center gap-3 text-sm">
-              <span className="text-[#26a69a] font-semibold">
-                {candles[candles.length - 1].close.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-              <span className="text-gray-400">
-                O: {candles[candles.length - 1].open.toFixed(2)}
-              </span>
-              <span className="text-gray-400">
-                H: {candles[candles.length - 1].high.toFixed(2)}
-              </span>
-              <span className="text-gray-400">
-                L: {candles[candles.length - 1].low.toFixed(2)}
-              </span>
+              {(() => {
+                const display = focusedCandle || lastCandle;
+                if (!display) return null;
+                return (
+                  <>
+                    <span className={`font-semibold ${focusedCandle ? 'text-[#2962ff]' : 'text-[#26a69a]'}`}>
+                      {display.close.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="text-gray-400">
+                      O: {display.open.toFixed(2)}
+                    </span>
+                    <span className="text-gray-400">
+                      H: {display.high.toFixed(2)}
+                    </span>
+                    <span className="text-gray-400">
+                      L: {display.low.toFixed(2)}
+                    </span>
+                  </>
+                );
+              })()}
             </div>
           )}
         </div>
