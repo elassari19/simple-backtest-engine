@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useReplayStore } from '@/stores/replayStore';
 
 const SPEED_OPTIONS = [0.1, 0.25, 0.5, 1, 2, 4, 8, 10];
@@ -9,13 +9,19 @@ const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1D
 
 export default function ReplayLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-const {
+  const [orderAmount, setOrderAmount] = useState('0.001');
+  const [orderTp, setOrderTp] = useState('');
+  const [orderSl, setOrderSl] = useState('');
+  const [isEditingBalance, setIsEditingBalance] = useState(false);
+  
+  const {
     replayMode,
     currentIndex,
     candles,
     playbackSpeed,
     status,
     balance,
+    initialBalance,
     unrealizedPnl,
     realizedPnl,
     setReplayMode,
@@ -33,7 +39,10 @@ const {
     positions,
     setPair,
     openPosition,
+    setInitialBalance,
   } = useReplayStore();
+
+  const [balanceInput, setBalanceInput] = useState(initialBalance.toString());
 
   // Calculate unrealized PnL from open positions
   const currentCandle = candles[currentIndex];
@@ -213,8 +222,7 @@ const {
           <h3 className="text-xs text-gray-400 uppercase mb-2">Actions</h3>
           <button 
             onClick={() => {
-              const input = document.getElementById('orderAmount') as HTMLInputElement;
-              const amt = parseFloat(input?.value) || 0.001;
+              const amt = parseFloat(orderAmount) || 0.001;
               if (currentCandle) {
                 openPosition({
                   symbol: pair,
@@ -222,8 +230,8 @@ const {
                   amount: amt,
                   entry_price: currentCandle.close,
                   opened_at: new Date().toISOString(),
-                  stop_loss: null,
-                  take_profit: null,
+                  stop_loss: orderSl ? parseFloat(orderSl) : null,
+                  take_profit: orderTp ? parseFloat(orderTp) : null,
                 });
               }
             }}
@@ -233,8 +241,7 @@ const {
           </button>
           <button 
             onClick={() => {
-              const input = document.getElementById('orderAmount') as HTMLInputElement;
-              const amt = parseFloat(input?.value) || 0.001;
+              const amt = parseFloat(orderAmount) || 0.001;
               if (currentCandle) {
                 openPosition({
                   symbol: pair,
@@ -242,8 +249,8 @@ const {
                   amount: amt,
                   entry_price: currentCandle.close,
                   opened_at: new Date().toISOString(),
-                  stop_loss: null,
-                  take_profit: null,
+                  stop_loss: orderSl ? parseFloat(orderSl) : null,
+                  take_profit: orderTp ? parseFloat(orderTp) : null,
                 });
               }
             }}
@@ -251,15 +258,31 @@ const {
           >
             + SELL
           </button>
-          <input
-            id="orderAmount"
-            type="number"
-            placeholder="Lot size"
-            defaultValue="0.001"
-            step="0.001"
-            min="0.001"
-            className="w-full mt-2 px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
-          />
+          <div className="flex flex-col gap-2 mt-2">
+            <input
+              type="number"
+              value={orderAmount}
+              onChange={(e) => setOrderAmount(e.target.value)}
+              placeholder="Lots"
+              step="0.001"
+              min="0.001"
+              className="w-full px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
+            />
+            <input
+              type="number"
+              value={orderTp}
+              onChange={(e) => setOrderTp(e.target.value)}
+              placeholder="TP"
+              className="w-full px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
+            />
+            <input
+              type="number"
+              value={orderSl}
+              onChange={(e) => setOrderSl(e.target.value)}
+              placeholder="SL"
+              className="w-full px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
+            />
+          </div>
         </div>
 
         {/* Account */}
@@ -269,9 +292,44 @@ const {
             <span className="text-lg font-semibold text-[#2962ff]">{pair}</span>
           </div>
           <div className="space-y-2">
-            <div className="flex justify-between text-sm">
+            <div className="flex justify-between items-center text-sm">
               <span className="text-gray-400">Balance:</span>
-              <span>{balance.toFixed(2)} USDT</span>
+              {isEditingBalance ? (
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    value={balanceInput}
+                    onChange={(e) => setBalanceInput(e.target.value)}
+                    className="w-20 px-1 py-0.5 bg-[#131722] rounded text-xs outline-none focus:ring-1 focus:ring-[#2962ff]"
+                  />
+                  <button
+                    onClick={() => {
+                      const newBalance = parseFloat(balanceInput) || 10000;
+                      setInitialBalance(newBalance);
+                      setIsEditingBalance(false);
+                    }}
+                    className="text-[#26a69a] hover:text-[#1e8880] text-xs"
+                  >
+                    ✓
+                  </button>
+                  <button
+                    onClick={() => {
+                      setBalanceInput(initialBalance.toString());
+                      setIsEditingBalance(false);
+                    }}
+                    className="text-gray-400 hover:text-white text-xs"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <span 
+                  className="cursor-pointer hover:text-[#2962ff]"
+                  onClick={() => setIsEditingBalance(true)}
+                >
+                  {balance.toFixed(2)} USDT
+                </span>
+              )}
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-400">Unrealized:</span>

@@ -14,6 +14,8 @@ export function OrderPanel({ height = 280 }: OrderPanelProps) {
   const [panelHeight, setPanelHeight] = useState(height);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [quickTp, setQuickTp] = useState('');
+  const [quickSl, setQuickSl] = useState('');
   const resizeRef = useRef<HTMLDivElement>(null);
 
 const {
@@ -71,8 +73,8 @@ const {
       amount,
       entry_price: currentCandle.close,
       opened_at: new Date().toISOString(),
-      stop_loss: null,
-      take_profit: null,
+      stop_loss: quickSl ? parseFloat(quickSl) : null,
+      take_profit: quickTp ? parseFloat(quickTp) : null,
     });
   };
 
@@ -306,14 +308,28 @@ const {
       {/* Quick Trade */}
       {activeTab === 'open' && currentCandle && (
         <div className="p-3 border-t border-[#2a2e39]">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mb-2">
             <input
               type="number"
               id="quickAmount"
-              placeholder="0.001"
-              className="w-24 px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
+              placeholder="Lots"
+              className="w-20 px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
               step="0.001"
               min="0.001"
+            />
+            <input
+              type="number"
+              value={quickTp}
+              onChange={(e) => setQuickTp(e.target.value)}
+              placeholder="TP"
+              className="w-20 px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
+            />
+            <input
+              type="number"
+              value={quickSl}
+              onChange={(e) => setQuickSl(e.target.value)}
+              placeholder="SL"
+              className="w-20 px-2 py-1 bg-[#131722] rounded text-sm outline-none focus:ring-1 focus:ring-[#2962ff]"
             />
             <button
               onClick={() => {

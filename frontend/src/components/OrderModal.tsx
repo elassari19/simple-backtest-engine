@@ -18,6 +18,7 @@ export function OrderModal({ isOpen, onClose }: OrderModalProps) {
     playbackSpeed,
     status,
     balance,
+    initialBalance,
     unrealizedPnl,
     realizedPnl,
     positions,
@@ -36,9 +37,13 @@ export function OrderModal({ isOpen, onClose }: OrderModalProps) {
     updatePositionTP,
     updatePositionSL,
     calculatePnL,
+    setInitialBalance,
+    resetBalance,
   } = useReplayStore();
 
   const [activeTab, setActiveTab] = useState<'orders' | 'positions' | 'new-order'>('orders');
+  const [isEditingBalance, setIsEditingBalance] = useState(false);
+  const [balanceInput, setBalanceInput] = useState(initialBalance.toString());
   const [orderForm, setOrderForm] = useState({
     order_type: 'market' as OrderType,
     side: 'buy' as OrderSide,
@@ -173,9 +178,51 @@ export function OrderModal({ isOpen, onClose }: OrderModalProps) {
 
         <div className="flex items-center justify-between px-4 py-2 bg-[#131722] text-sm">
           <div className="flex items-center gap-4">
-            <div>
+            <div className="flex items-center gap-1">
               <span className="text-gray-400">Balance: </span>
-              <span className="text-white font-medium">{balance.toFixed(2)} USDT</span>
+              {isEditingBalance ? (
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    value={balanceInput}
+                    onChange={(e) => setBalanceInput(e.target.value)}
+                    className="w-20 px-2 py-0.5 bg-[#131722] rounded text-sm text-white outline-none focus:ring-1 focus:ring-[#2962ff]"
+                  />
+                  <button
+                    onClick={() => {
+                      const newBalance = parseFloat(balanceInput) || 10000;
+                      setInitialBalance(newBalance);
+                      setIsEditingBalance(false);
+                    }}
+                    className="text-[#26a69a] hover:text-[#1e8880] text-xs"
+                  >
+                    ✓
+                  </button>
+                  <button
+                    onClick={() => {
+                      setBalanceInput(initialBalance.toString());
+                      setIsEditingBalance(false);
+                    }}
+                    className="text-gray-400 hover:text-white text-xs"
+                  >
+                    ✕
+                  </button>
+                  <button
+                    onClick={() => resetBalance()}
+                    className="text-gray-400 hover:text-white text-xs ml-1"
+                    title="Reset to initial"
+                  >
+                    ↺
+                  </button>
+                </div>
+              ) : (
+                <span 
+                  className="text-white font-medium cursor-pointer hover:text-[#2962ff]"
+                  onClick={() => setIsEditingBalance(true)}
+                >
+                  {balance.toFixed(2)} USDT
+                </span>
+              )}
             </div>
             <div>
               <span className="text-gray-400">Unrealized: </span>

@@ -106,6 +106,8 @@ interface ReplayState {
   getVisibleCandles: () => CandleData[];
   getCurrentCandle: () => CandleData | null;
   setDisplayedCandle: () => void;
+  setInitialBalance: (balance: number) => void;
+  resetBalance: () => void;
 }
 
 export const useReplayStore = create<ReplayState>()(
@@ -177,6 +179,26 @@ export const useReplayStore = create<ReplayState>()(
       setFocusedCandle: (candle) => set({ focusedCandle: candle }),
       
       clearError: () => set({ error: null }),
+
+      setInitialBalance: (balance) => set({ 
+        initialBalance: balance,
+        balance: balance,
+        unrealizedPnl: 0,
+        realizedPnl: 0,
+        positions: [],
+        orders: [],
+      }),
+
+      resetBalance: () => {
+        const { initialBalance } = get();
+        set({ 
+          balance: initialBalance,
+          unrealizedPnl: 0,
+          realizedPnl: 0,
+          positions: [],
+          orders: [],
+        });
+      },
 
       setReplayMode: (active) => {
         if (active) {

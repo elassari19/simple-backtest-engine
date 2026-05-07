@@ -194,7 +194,11 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
   useEffect(() => {
     if (!seriesRef.current) return;
 
-    priceLinesRef.current.forEach((line: any) => line.destroy());
+    priceLinesRef.current.forEach((line: any) => {
+      if (line && typeof line.destroy === 'function') {
+        line.destroy();
+      }
+    });
     priceLinesRef.current = [];
 
     if (!replayMode || openPositions.length === 0) return;

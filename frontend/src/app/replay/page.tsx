@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Chart } from '@/components/Chart';
 import { OrderPanel } from '@/components/OrderPanel';
+import { OrderModal } from '@/components/OrderModal';
 import { useReplayStore } from '@/stores/replayStore';
 
 export default function ReplayPage() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const { 
     pair, timeframe, replayMode, status, playbackSpeed, setReplayMode, currentIndex, candles 
   } = useReplayStore();
@@ -40,11 +42,20 @@ export default function ReplayPage() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="bg-[#1e222d] px-4 py-2 text-xs font-mono text-gray-400 border-b border-[#2a2e39]">
-        Bar #{currentIndex} ({timeframe}): O={currentCandle?.open.toFixed(2)} H={currentCandle?.high.toFixed(2)} L={currentCandle?.low.toFixed(2)} C={currentCandle?.close.toFixed(2)} | rawIndex={barIndex}
+      <div className="bg-[#1e222d] px-4 py-2 text-xs font-mono text-gray-400 border-b border-[#2a2e39] flex items-center justify-between">
+        <div>
+          Bar #{currentIndex} ({timeframe}): O={currentCandle?.open.toFixed(2)} H={currentCandle?.high.toFixed(2)} L={currentCandle?.low.toFixed(2)} C={currentCandle?.close.toFixed(2)} | rawIndex={barIndex}
+        </div>
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="text-gray-400 hover:text-white px-2 py-1 text-xs"
+        >
+          ⚙️
+        </button>
       </div>
       <Chart pair={pair} timeframe={timeframe} height={500} />
       <OrderPanel />
+      <OrderModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </div>
   );
 }
