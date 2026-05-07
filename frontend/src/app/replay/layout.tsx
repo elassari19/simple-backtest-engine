@@ -44,8 +44,9 @@ export default function ReplayLayout({ children }: { children: React.ReactNode }
 
   const [balanceInput, setBalanceInput] = useState(initialBalance.toString());
 
-  // Calculate unrealized PnL from open positions
-  const currentCandle = candles[currentIndex];
+  const TIMEFRAME_MULTIPLIER = { '1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440 }[timeframe] || 1;
+  const candleIndex = currentIndex * TIMEFRAME_MULTIPLIER;
+  const currentCandle = candles[candleIndex];
   const openPositions = positions.filter(p => !p.closed_at);
   const computedUnrealized = openPositions.reduce((sum, pos) => {
     if (!currentCandle) return sum;

@@ -203,8 +203,7 @@ const {
                   const priceDiff = pos.side === 'buy'
                     ? currentPrice - pos.entry_price
                     : pos.entry_price - currentPrice;
-                  const LOT_SIZE = 100000;
-                  const pnl = priceDiff * pos.amount * LOT_SIZE;
+                  const pnl = priceDiff * pos.amount;
                   
                   return (
                     <tr key={pos.id} className="border-t border-[#2a2e39] hover:bg-[#2a2e39]/50">
