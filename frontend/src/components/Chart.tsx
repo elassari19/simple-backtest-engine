@@ -66,20 +66,33 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const lineSeriesRef = useRef<any>(null);
   const priceLinesRef = useRef<any[]>([]);
+  const positionLinesRef = useRef<any[]>([]);
   const isInitialized = useRef(false);
 
   const { candles, fetchChartData, isLoading, setFocusedCandle, replayMode, currentIndex, setCurrentIndex, setReplayMode, positions, timeframe: tf } = useReplayStore();
-
-  const openPositions = useMemo(() => {
-    if (!replayMode) return [];
-    return positions.filter(p => !p.closed_at);
-  }, [positions, replayMode]);
 
   const processedData = useMemo(() => {
     const aggregated = aggregateCandles(candles, timeframe);
     if (!replayMode) return candleToChartData(aggregated);
     return candleToChartData(aggregated.slice(0, currentIndex + 1));
   }, [candles, timeframe, replayMode, currentIndex]);
+
+  const allCandles = useMemo(() => aggregateCandles(candles, timeframe), [candles, timeframe]);
+
+  const openPositions = useMemo(() => {
+    if (!replayMode) return [];
+    return positions.filter(p => !p.closed_at);
+  }, [positions, replayMode]);
+
+  const closedPositions = useMemo(() => {
+    if (!replayMode) return [];
+    return positions.filter(p => p.closed_at);
+  }, [positions, replayMode]);
+
+  const getCandleIndexByTime = (isoTime: string): number => {
+    const targetTime = new Date(isoTime).getTime();
+    return allCandles.findIndex(c => Math.abs(new Date(c.time).getTime() - targetTime) < 60000 * 10);
+  };
 
   useEffect(() => { fetchChartData(pair, timeframe); }, [pair, timeframe, fetchChartData]);
 
@@ -190,9 +203,9 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
     }
   }, [processedData]);
 
-  // Add/remove price lines for open positions
+  // Add/remove price lines and markers for positions
   useEffect(() => {
-    if (!seriesRef.current) return;
+    if (!seriesRef.current || !chartRef.current) return;
 
     priceLinesRef.current.forEach((line: any) => {
       if (line && typeof line.destroy === 'function') {
@@ -201,7 +214,16 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
     });
     priceLinesRef.current = [];
 
-    if (!replayMode || openPositions.length === 0) return;
+    positionLinesRef.current.forEach((ls: any) => {
+      if (ls) ls.remove();
+    });
+    positionLinesRef.current = [];
+
+    if (!replayMode) return;
+
+    if (openPositions.length === 0 && closedPositions.length === 0) return;
+
+    const markers: any[] = [];
 
     openPositions.forEach((pos) => {
       const openLine = seriesRef.current?.createPriceLine({
@@ -213,6 +235,17 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
         title: `Open: ${pos.entry_price.toFixed(2)}`,
       });
       if (openLine) priceLinesRef.current.push(openLine);
+
+      const openIndex = getCandleIndexByTime(pos.opened_at);
+      if (openIndex >= 0 && openIndex < allCandles.length) {
+        markers.push({
+          time: Math.floor(new Date(allCandles[openIndex].time).getTime() / 1000) as Time,
+          position: 'aboveBar' as const,
+          color: pos.side === 'buy' ? '#26a69a' : '#ef5350',
+          shape: 'circle' as const,
+          text: pos.side.toUpperCase(),
+        });
+      }
 
       if (pos.take_profit) {
         const tpLine = seriesRef.current?.createPriceLine({
@@ -238,7 +271,54 @@ export function Chart({ pair, timeframe, height = 500, onCrosshairMove, onOpenRe
         if (slLine) priceLinesRef.current.push(slLine);
       }
     });
-  }, [replayMode, openPositions]);
+
+    closedPositions.forEach((pos) => {
+      if (!pos.closed_price) return;
+
+      const openIndex = getCandleIndexByTime(pos.opened_at);
+      const closeIndex = pos.closed_at ? getCandleIndexByTime(pos.closed_at) : -1;
+
+      if (openIndex >= 0 && openIndex < allCandles.length && closeIndex >= 0 && closeIndex < allCandles.length) {
+        const openTime = Math.floor(new Date(allCandles[openIndex].time).getTime() / 1000);
+        const closeTime = Math.floor(new Date(allCandles[closeIndex].time).getTime() / 1000);
+
+        const lineSeries = chartRef.current.addSeries(LineSeries, {
+          color: pos.side === 'buy' ? '#26a69a' : '#ef5350',
+          lineWidth: 2,
+          lineStyle: 2,
+          crosshairMarkerVisible: false,
+          priceLineVisible: false,
+        });
+
+        lineSeries.setData([
+          { time: openTime as Time, value: pos.entry_price },
+          { time: closeTime as Time, value: pos.closed_price },
+        ]);
+
+        positionLinesRef.current.push(lineSeries);
+
+        markers.push({
+          time: openTime as Time,
+          position: 'aboveBar' as const,
+          color: pos.side === 'buy' ? '#26a69a' : '#ef5350',
+          shape: 'circle' as const,
+          text: pos.side.toUpperCase(),
+        });
+
+        markers.push({
+          time: closeTime as Time,
+          position: 'belowBar' as const,
+          color: pos.realized_pnl >= 0 ? '#26a69a' : '#ef5350',
+          shape: 'circle' as const,
+          text: pos.realized_pnl >= 0 ? `+${pos.realized_pnl.toFixed(0)}` : pos.realized_pnl.toFixed(0),
+        });
+      }
+    });
+
+    if (markers.length > 0) {
+      seriesRef.current.setMarkers(markers);
+    }
+  }, [replayMode, openPositions, closedPositions, candles]);
 
   return (
     <div ref={containerRef} className="w-full relative" style={{ height }}>

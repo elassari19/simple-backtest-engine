@@ -47,6 +47,7 @@ export interface Position {
   realized_pnl: number;
   opened_at: string;
   closed_at: string | null;
+  closed_price: number | null;
   stop_loss: number | null;
   take_profit: number | null;
   orders: string[];
@@ -495,6 +496,7 @@ export const useReplayStore = create<ReplayState>()(
               ? { 
                 ...p, 
                 closed_at: new Date().toISOString(),
+                closed_price: price,
                 realized_pnl: p.realized_pnl + pnl,
               }
               : p
